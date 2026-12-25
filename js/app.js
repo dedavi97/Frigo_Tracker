@@ -930,16 +930,26 @@ function aggiornaBottoneAccount(utente) {
   if (utente) {
     els.btnAccount.title = 'Account';
     if (utente.photoURL) {
-      els.btnAccount.innerHTML = `<img class="avatar-img" src="${utente.photoURL}" alt="">`;
+      const foto = document.createElement('img');
+      foto.className = 'avatar-img';
+      foto.alt = '';
+      foto.referrerPolicy = 'no-referrer';
+      foto.onerror = () => mostraInizialeAccount(utente);   // es. senza rete
+      foto.src = utente.photoURL;
+      els.btnAccount.replaceChildren(foto);
     } else {
-      const nome = utente.displayName || utente.email || '?';
-      els.btnAccount.textContent = nome.charAt(0).toUpperCase();
-      els.btnAccount.classList.add('avatar-iniziale');
+      mostraInizialeAccount(utente);
     }
   } else {
     els.btnAccount.innerHTML = ICONA_ACCOUNT;
     els.btnAccount.title = 'Accedi';
   }
+}
+
+function mostraInizialeAccount(utente) {
+  const nome = utente.displayName || utente.email || '?';
+  els.btnAccount.textContent = nome.charAt(0).toUpperCase();
+  els.btnAccount.classList.add('avatar-iniziale');
 }
 
 els.btnGoogleLogin.addEventListener('click', () => {

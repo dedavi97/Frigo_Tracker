@@ -117,6 +117,7 @@ const Storage = {
   _listenersSoloLocali: [],
   _casaListeners: [],
   _soloLocaliInAttesa: null,
+  _idSoloLocali: new Set(),    // tenuti solo qui: non sono nell'account, ma restano visibili
   _contestoSoloLocali: null,   // 'personale' | 'casa' — guida il testo del prompt
   _modalita: 'locale',         // 'locale' | 'cloud' | 'casa'
   _uid: null,
@@ -205,14 +206,23 @@ const Storage = {
     // altro dispositivo che salva qualcosa) e a quel punto i due lati sono
     // già stati confrontati una volta, quindi si può sostituire la cache
     // direttamente come prima.
+    //
+    // Gli snapshot "fromCache" si ignorano sempre: senza rete Firestore manda
+    // un elenco vuoto, che preso per buono sembrerebbe un account vuoto.
+    // includeMetadataChanges serve a ricevere comunque la conferma del server
+    // quando la rete torna e i dati sono rimasti identici.
     let primoSnapshot = true;
-    this._unsubscribeFirestore = this._collezioneCloud().onSnapshot((snapshot) => {
+    this._idSoloLocali = new Set();
+    this._unsubscribeFirestore = this._collezioneCloud().onSnapshot({ includeMetadataChanges: true }, (snapshot) => {
+      if (snapshot.metadata.fromCache) return;
       const daCloud = snapshot.docs.map(d => d.data());
       if (primoSnapshot) {
         primoSnapshot = false;
         this._riconciliaConCloud(daCloud);
       } else {
-        this._cache = daCloud;
+        const idCloud = new Set(daCloud.map(p => p.id));
+        idCloud.forEach(id => this._idSoloLocali.delete(id));
+        this._cache = daCloud.concat(this._cache.filter(p => this._idSoloLocali.has(p.id)));
         this._ordinaCache();
         this._notifica();
       }
@@ -233,6 +243,7 @@ const Storage = {
         .catch(e => console.error('Errore sync verso cloud', e));
     });
 
+    this._idSoloLocali = new Set(soloLocali.map(p => p.id));
     if (soloLocali.length > 0) {
       this._soloLocaliInAttesa = soloLocali;
       this._contestoSoloLocali = 'personale';
@@ -474,6 +485,7 @@ const Storage = {
     this._scriviLocale(this._prodottiLocaliGrezzi().filter(p => !daRimuovere.has(p.id)));
     // In modalità cloud/locale la cache contiene anche i solo-locali (vedi
     // calcolaMerge); in modalità casa no. Filtrare in ogni caso è corretto.
+    daRimuovere.forEach(id => this._idSoloLocali.delete(id));
     this._cache = this._cache.filter(p => !daRimuovere.has(p.id));
     this._notifica();
   },
@@ -762,7 +774,8 @@ const Storage = {
     const db = firebase.firestore();
 
     // Listener 1: documento casa (nome, codice, membri, linea consumo).
-    this._unsubscribeCasaDoc = db.collection('case').doc(casaId).onSnapshot((snap) => {
+    this._unsubscribeCasaDoc = db.collection('case').doc(casaId).onSnapshot({ includeMetadataChanges: true }, (snap) => {
+      if (snap.metadata.fromCache) return;   // senza rete: vedi _passaACloud
       if (!snap.exists) {
         this._casaDoc = null;
         this._notificaCasa();
@@ -781,7 +794,8 @@ const Storage = {
     // prodotti personali in più da proporre (prompt a 3 opzioni).
     let primoSnapshot = true;
     this._unsubscribeCasaProdotti = db.collection('case').doc(casaId).collection('prodotti')
-      .onSnapshot((snapshot) => {
+      .onSnapshot({ includeMetadataChanges: true }, (snapshot) => {
+        if (snapshot.metadata.fromCache) return;   // senza rete: vedi _passaACloud
         const daCasa = snapshot.docs.map(d => d.data());
         this._cache = daCasa;
         this._ordinaCache();
