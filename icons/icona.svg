@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" fill="#1a201b"/>
+  <!-- piedini -->
+  <path d="M182 420v18M330 420v18" stroke="#3e9b48" stroke-width="30" stroke-linecap="round"/>
+  <!-- corpo: sportello del freezer e sportello grande -->
+  <path d="M132 178v-62a48 48 0 0 1 48-48h152a48 48 0 0 1 48 48v62z" fill="#8be592"/>
+  <path d="M132 194h248v190a48 48 0 0 1-48 48H180a48 48 0 0 1-48-48z" fill="#5fcf6a"/>
+  <!-- maniglie -->
+  <path d="M168 112v34M168 226v62" stroke="#1a201b" stroke-width="16" stroke-linecap="round"/>
+  <!-- foglia -->
+  <path d="M216 372c-22-74 24-128 122-126 6 98-46 148-122 126z" fill="#f4f1e6"/>
+  <path d="M200 390c26-42 54-72 94-100" fill="none" stroke="#3e9b48" stroke-width="13" stroke-linecap="round"/>
+</svg>

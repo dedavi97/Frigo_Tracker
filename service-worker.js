@@ -18,7 +18,10 @@ const FILE_DA_CACHARE = [
   './js/storage.js',
   './manifest.json',
   './icons/icon-192.png',
-  './icons/icon-512.png'
+  './icons/icon-512.png',
+  './icons/icon-maskable-512.png',
+  './fonts/Baloo2.woff2',
+  './fonts/Nunito.woff2'
 ];
 const SDK_FIREBASE = 'https://www.gstatic.com/firebasejs/';
 const FILE_FIREBASE = ['app', 'auth', 'firestore']

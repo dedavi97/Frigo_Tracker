@@ -8,6 +8,8 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="preload" href="fonts/Nunito.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/Baloo2.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
@@ -164,7 +166,7 @@
         <button type="button" id="btn-elimina" class="btn-danger">Elimina</button>
       </div>
       <button type="button" id="btn-ripristina" class="btn-secondary hidden">Ripristina prodotto</button>
-      <button type="submit" class="btn-primary">Salva modifiche</button>
+      <div class="barra-salva"><button type="submit" class="btn-primary">Salva modifiche</button></div>
     </form>
   </section>
 
@@ -178,15 +180,21 @@
     </div>
     <div class="account-body">
       <div id="account-logged-out" class="account-state hidden">
-        <p>Accedi con Google per sincronizzare i tuoi prodotti su tutti i dispositivi.</p>
-        <button id="btn-google-login" class="btn-primary">Accedi con Google</button>
+        <div class="scheda">
+          <h3>Il tuo account</h3>
+          <p>Accedi con Google per sincronizzare i tuoi prodotti su tutti i dispositivi e per creare una casa condivisa. È facoltativo: senza, i prodotti stanno solo qui.</p>
+          <button id="btn-google-login" class="btn-primary">Accedi con Google</button>
+        </div>
       </div>
       <div id="account-logged-in" class="account-state hidden">
-        <p class="account-email" id="account-email"></p>
-        <p>I tuoi prodotti sono gli stessi su tutti i dispositivi collegati a questo account. Stato: <strong id="stato-account"></strong></p>
-        <button id="btn-logout" class="btn-secondary">Esci</button>
+        <div class="scheda">
+          <div class="scheda-testa"><h3>Il tuo account</h3><span class="scheda-stato" id="stato-account"></span></div>
+          <p class="account-email" id="account-email"></p>
+          <p>I tuoi prodotti sono gli stessi su tutti i dispositivi collegati a questo account.</p>
+          <button id="btn-logout" class="btn-secondary">Esci</button>
+        </div>
 
-        <div class="casa-section">
+        <div class="scheda casa-section">
           <h3>Casa condivisa</h3>
 
           <!-- Stato: fuori da una casa -->
@@ -336,6 +344,7 @@
         <div class="help-accordion-content">
           <p>Le novità principali che puoi vedere o usare, una voce per versione (per il changelog tecnico completo vedi il README del progetto):</p>
           <ul class="help-legend">
+            <li><strong>v2.5.0</strong> — Nuova icona. Testi e pulsanti più grandi e leggibili, "Salva" sempre in vista nel dettaglio, più spazio per la lista da controllare prima di salvare, pagina Account divisa in riquadri</li>
             <li><strong>v2.4.0</strong> — Nella lista da controllare trovi i nomi e i motivi già usati, da toccare. Il tasto indietro del telefono chiude la schermata aperta invece dell'app. Se esci senza salvare ritrovi quello che stavi scrivendo. Lo storico dura 30 giorni, con "Ripristina" subito a portata di mano, e l'eliminazione non chiede più conferma. Sotto il nome dell'app leggi lo stato della sincronizzazione</li>
             <li><strong>v2.3.1</strong> — Senza rete la lista non può più apparire vuota e non compare più per errore la domanda sui prodotti "solo su questo dispositivo". I prodotti lasciati solo qui restano visibili. La foto del profilo riempie tutto il cerchio</li>
             <li><strong>v2.3.0</strong> — Case condivise: un unico inventario per chi vive con te (fino a 5 persone), con codice invito, aggiornamenti in tempo reale tra i membri e linea di consumo condivisa. Al primo accesso, se hai prodotti solo su questo dispositivo, ora puoi anche eliminarli definitivamente (non solo caricarli o ignorarli)</li>

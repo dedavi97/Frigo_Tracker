@@ -59,13 +59,12 @@ Limitazioni note:
 
 1. Notifiche push vere (anche ad app chiusa)
 2. Luoghi configurabili (frigo, dispensa, freezer, altro)
-3. Analytics: cosa si compra più spesso, cosa scade più spesso
-4. Inventario live (tracciamento anche di ciò che esce, non solo entra)
-5. Integrazione Google Calendar
-6. Notifiche configurabili (quanti giorni prima avvisare)
-7. Raggruppamento in lista: non unisce singolari/plurali dello stesso alimento (bassa priorità, nessun fix semplice per l'italiano)
+3. Inventario live (tracciamento anche di ciò che esce, non solo entra)
+4. Integrazione Google Calendar
+5. Notifiche configurabili (quanti giorni prima avvisare)
+6. Raggruppamento in lista: non unisce singolari/plurali dello stesso alimento (bassa priorità, attenuato dai suggerimenti in revisione)
 
-Non più nel backlog: interfaccia dedicata PC/telefono — il problema concreto (layout desktop rotto) è stato risolto nel restyle V2; un layout radicalmente diverso ottimizzato per lo spazio orizzontale resta una possibilità futura ma non è un punto attivo.
+Non più nel backlog: statistiche (scartate); interfaccia dedicata PC/telefono — il problema concreto (layout desktop rotto) è stato risolto nel restyle V2; un layout radicalmente diverso ottimizzato per lo spazio orizzontale resta una possibilità futura ma non è un punto attivo.
 
 ## Struttura del progetto
 
@@ -83,12 +82,14 @@ Frigo_Tracker/
   manifest.json                    configurazione PWA
   service-worker.js                funzionamento offline base
   firestore.rules                  regole di sicurezza Firestore (da pubblicare a mano)
-  icons/                            icone dell'app
+  icons/                            icone dell'app (icona.svg è l'originale)
+  fonts/                            caratteri Baloo 2 e Nunito (licenza OFL)
   run.bat                            avvio rapido da Windows
 ```
 
 ## Changelog
 
+- **v2.5.0** — Nuova icona (sorgente `icons/icona.svg`, con versione "maskable" per Android). Testi più grandi e contrastati, pulsanti di almeno 44 px, "Salva modifiche" fisso in basso nel dettaglio, schermata di aggiunta che scorre tutta insieme con i pulsanti di salvataggio in vista, Account a riquadri, avvisi che non coprono più il "+", icona del calendario visibile sul tema scuro. Font inclusi nell'app (niente Google Fonts).
 - **v2.4.0** — Suggerimenti di nomi e motivi già usati nella lista di revisione (`js/suggerimenti.js`, solo regole). Tasto indietro di Android: ogni schermata è un livello della cronologia (`apriSchermata`/`chiudiSchermata`). Bozze in memoria per la lista da confermare e per le modifiche nel dettaglio. Storico da 24 ore a 30 giorni, dal più recente, con "Ripristina" sulla card; tolta la conferma prima di eliminare. Stato della sincronizzazione sotto il nome dell'app e in Account.
 - **v2.3.1** — Gli snapshot Firestore `fromCache` vengono ignorati (senza rete arrivavano vuoti: lista casa svuotata insieme alla copia locale, prompt "solo locali" errato). I prodotti lasciati "solo qui" restano visibili dopo gli aggiornamenti successivi. Il service worker elimina solo le proprie cache (prima cancellava anche quelle delle altre app sullo stesso dominio), non salva più le chiamate a Firestore e tiene offline anche icone e SDK Firebase. Foto profilo a tutto cerchio, con iniziale di riserva se non si carica.
 - **v2.3.0** — Case condivise: inventario di gruppo fino a 5 membri, adesione tramite codice invito di 6 caratteri (mapping `codiciInvito/{codice}` → `case/{casaId}`), permessi paritari, lista membri visibile a tutti, nessuna attribuzione per-prodotto. Nuova modalità `'casa'` in `js/storage.js` con due listener realtime (documento casa + collezione prodotti); la casa è autoritativa (nessun merge, i prodotti personali in più si segnalano con `calcolaSoloLocali`). Linea di consumo condivisa a livello di casa (`case/{casaId}.lineaConsumo`) quando si è in una casa, solo `localStorage` altrimenti. Uscita: fotografia locale dei prodotti fusa nello storage personale, membership rimossa via `FieldValue.delete()`. Il creatore può rigenerare il codice (batch: elimina vecchio mapping, crea nuovo, aggiorna `case.codice`). Prompt "solo locali" esteso a 3 opzioni (aggiungi / lascia solo qui / elimina definitivamente), sia per la sync personale sia per l'adesione a una casa. Regole di sicurezza in `firestore.rules` (nuovo file). La sync personale resta invariata.
