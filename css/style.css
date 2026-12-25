@@ -115,7 +115,8 @@ h1, h2, h3 {
 .brand-text h1 { font-size: 20px; letter-spacing: -0.01em; }
 .brand-sub { margin: 2px 0 0; font-size: 13.5px; line-height: 1.3; color: var(--text-dim); }
 
-.brand-sub.is-errore { color: var(--urgent); }
+.brand-stato { margin: 1px 0 0; font-size: 13px; line-height: 1.3; color: var(--text-faint); }
+.brand-stato .is-errore { color: var(--urgent); }
 
 .header-actions { display: flex; align-items: center; gap: 8px; }
 
@@ -313,14 +314,6 @@ h1, h2, h3 {
   color: var(--text);
   font: 700 14px 'Nunito', sans-serif;
   cursor: pointer;
-}
-
-/* ---------- Footer versione ---------- */
-.app-footer {
-  text-align: center;
-  padding: 24px 0 4px;
-  font-size: 13px;
-  color: var(--text-faint);
 }
 
 /* ---------- Stato vuoto ---------- */
@@ -897,6 +890,13 @@ h1, h2, h3 {
     max-width: 560px;
     margin: 0 auto;
   }
+}
+
+/* Telefoni stretti: motto e stato restano su una riga ciascuno. */
+@media (max-width: 385px) {
+  .app-header, .filter-row, .product-list { padding-left: 16px; padding-right: 16px; }
+  .brand { gap: 10px; }
+  .brand-sub, .brand-stato { font-size: 12.5px; }
 }
 
 /* ---------- Accessibilità ---------- */

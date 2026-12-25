@@ -89,6 +89,7 @@ Frigo_Tracker/
 
 ## Changelog
 
+- **v2.5.2** — Intestazione: motto sempre visibile e, sotto, versione e stato della sincronizzazione (la versione non è più in fondo alla lista). Esempio di nome della casa: "Casa Torino".
 - **v2.5.1** — Virgola, punto e virgola e a capo scritti separano i prodotti anche dopo un motivo (prima il prodotto seguente finiva nel motivo). Casa condivisa: le modifiche non confermate dal server restano in `frigo_tracker_casa_in_attesa` e vengono reinviate alla riapertura; vince sempre la modifica più recente.
 - **v2.5.0** — Nuova icona (sorgente `icons/icona.svg`, con versione "maskable" per Android). Testi più grandi e contrastati, pulsanti di almeno 44 px, "Salva modifiche" fisso in basso nel dettaglio, schermata di aggiunta che scorre tutta insieme con i pulsanti di salvataggio in vista, Account a riquadri, avvisi che non coprono più il "+", icona del calendario visibile sul tema scuro. Font inclusi nell'app (niente Google Fonts).
 - **v2.4.0** — Suggerimenti di nomi e motivi già usati nella lista di revisione (`js/suggerimenti.js`, solo regole). Tasto indietro di Android: ogni schermata è un livello della cronologia (`apriSchermata`/`chiudiSchermata`). Bozze in memoria per la lista da confermare e per le modifiche nel dettaglio. Storico da 24 ore a 30 giorni, dal più recente, con "Ripristina" sulla card; tolta la conferma prima di eliminare. Stato della sincronizzazione sotto il nome dell'app e in Account.

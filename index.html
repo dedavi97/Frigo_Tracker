@@ -19,7 +19,8 @@
       <img class="brand-mark" src="icons/icon-192.png" alt="Frigo Tracker">
       <div class="brand-text">
         <h1>Frigo Tracker</h1>
-        <p class="brand-sub" id="stato-sync">Tieni traccia, riduci gli sprechi</p>
+        <p class="brand-sub">Tieni traccia, riduci gli sprechi</p>
+        <p class="brand-stato">v<span id="app-version"></span><span id="stato-sync"></span></p>
       </div>
     </div>
     <div class="header-actions">
@@ -48,7 +49,6 @@
 
     <ul id="product-list" class="product-list"></ul>
 
-    <footer class="app-footer">v<span id="app-version"></span></footer>
   </main>
 
   <button id="btn-fab-add" class="fab-add" aria-label="Aggiungi prodotto">
@@ -201,7 +201,7 @@
           <div id="casa-fuori">
             <p>Condividi un unico inventario con chi vive con te (fino a 5 persone): quello che aggiunge o consuma un membro compare a tutti in tempo reale.</p>
             <label class="casa-campo">Nome della casa (facoltativo)
-              <input type="text" id="casa-nome" placeholder="es. Casa Milano" maxlength="40">
+              <input type="text" id="casa-nome" placeholder="es. Casa Torino" maxlength="40">
             </label>
             <button type="button" id="btn-crea-casa" class="btn-secondary">Crea casa condivisa</button>
             <label class="casa-campo">Hai un codice invito?
@@ -344,6 +344,7 @@
         <div class="help-accordion-content">
           <p>Le novità principali che puoi vedere o usare, una voce per versione (per il changelog tecnico completo vedi il README del progetto):</p>
           <ul class="help-legend">
+            <li><strong>v2.5.2</strong> — In alto torna sempre la frase "Tieni traccia, riduci gli sprechi"; sotto ci sono la versione dell'app e lo stato della sincronizzazione</li>
             <li><strong>v2.5.1</strong> — Scrivendo i prodotti, la virgola e l'andare a capo li separano anche dopo un motivo. In una casa condivisa, quello che aggiungi o modifichi senza rete non si perde più se chiudi l'app: parte alla prima apertura con la connessione</li>
             <li><strong>v2.5.0</strong> — Nuova icona. Testi e pulsanti più grandi e leggibili, "Salva" sempre in vista nel dettaglio, più spazio per la lista da controllare prima di salvare, pagina Account divisa in riquadri</li>
             <li><strong>v2.4.0</strong> — Nella lista da controllare trovi i nomi e i motivi già usati, da toccare. Il tasto indietro del telefono chiude la schermata aperta invece dell'app. Se esci senza salvare ritrovi quello che stavi scrivendo. Lo storico dura 30 giorni, con "Ripristina" subito a portata di mano, e l'eliminazione non chiede più conferma. Sotto il nome dell'app leggi lo stato della sincronizzazione</li>

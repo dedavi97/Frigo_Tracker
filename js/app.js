@@ -1169,14 +1169,14 @@ const TESTI_SYNC = {
   'in-corso': 'Sincronizzazione…',
   'attesa': 'In attesa di rete',
   'aggiornato': 'Sincronizzato',
-  'solo-qui': 'Alcuni prodotti solo qui',
-  'errore': 'Sincronizzazione ferma'
+  'solo-qui': 'Alcuni solo qui',
+  'errore': 'Non sincronizzato'
 };
 
-// Sotto il nome dell'app e nella pagina Account. Senza login resta il motto.
+// In alto accanto alla versione (solo da loggati) e nella pagina Account.
 function aggiornaStatoSync() {
   const stato = Storage.getStatoSync();
-  els.statoSync.textContent = stato ? TESTI_SYNC[stato] : 'Tieni traccia, riduci gli sprechi';
+  els.statoSync.textContent = stato ? ' · ' + TESTI_SYNC[stato] : '';
   els.statoSync.classList.toggle('is-errore', stato === 'errore');
   els.statoAccount.textContent = stato ? TESTI_SYNC[stato] : '';
 }
