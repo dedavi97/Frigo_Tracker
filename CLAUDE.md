@@ -117,4 +117,6 @@ Limitazioni note V2.3 (accettate con l'utente): (1) `get` aperto su `case`/`codi
 - **Stato sync** (`Storage.getStatoSync`/`onStatoSync`): sotto il nome dell'app al posto del motto, solo da loggati, e in Account.
 - **Aspetto**: testi da 13 px in su, campi a 16 px, pulsanti di almeno 44 px, font in `fonts/`. Il verde resta diverso dal pistacchio di Cono_Diario, per distinguere le due app.
 
-Limite noto, preesistente: in una casa, i prodotti aggiunti senza rete si perdono se si chiude l'app prima che la rete torni (la casa è autoritativa e la coda di Firestore sta solo in memoria).
+**V2.5.1**
+- Casa: la coda di Firestore sta solo in memoria, quindi ogni scrittura si annota in `frigo_tracker_casa_in_attesa` (`{ casaId, prodotti }`) finché `set()` non è confermato. Al primo snapshot del server `riprendiInAttesa()` (pura) reinvia ciò che è più recente di quanto c'è nella casa; per il resto la casa resta autoritativa. All'uscita dalla casa la chiave si cancella (i prodotti sono già nella fotografia).
+- Parser: virgola, punto e virgola e a capo scritti diventano `SEGNO` (`¦`), lungo quanto uno spazio, così le posizioni di date e testo coincidono. Contano solo dopo un motivo e solo se segue un altro prodotto (vale l'ultimo segno); le parole separatrici hanno la precedenza.

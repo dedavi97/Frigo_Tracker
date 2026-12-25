@@ -39,6 +39,10 @@ const CASA_ATTIVA_KEY = 'frigo_tracker_casa_attiva';
 // Fotografia locale dei prodotti della casa: riserva offline mentre si è
 // dentro + copia che resta al dispositivo quando abbandona la casa.
 const CASA_PRODOTTI_KEY = 'frigo_tracker_casa_prodotti';
+// Modifiche ai prodotti della casa che il server non ha ancora confermato:
+// { casaId, prodotti: { id: prodotto } }. La coda di Firestore sta solo in
+// memoria, quindi senza questa si perderebbero chiudendo l'app senza rete.
+const CASA_IN_ATTESA_KEY = 'frigo_tracker_casa_in_attesa';
 
 // Per quanti giorni consumati/eliminati restano visibili e ripristinabili.
 const GIORNI_STORICO = 30;
@@ -102,6 +106,26 @@ function calcolaMerge(locali, cloud) {
   });
 
   return { risultato, daInviareACloud, soloLocali };
+}
+
+// Primo confronto con la casa dopo l'avvio: riprende le modifiche mai
+// confermate. Per ogni prodotto vince modificatoIl più recente, quindi una
+// modifica vecchia non copre quella fatta nel frattempo da un altro membro.
+// Pura, come calcolaMerge.
+function riprendiInAttesa(inAttesa, remoti) {
+  const mappa = new Map(remoti.map(p => [p.id, p]));
+  const daInviare = [];
+  const superati = [];
+  inAttesa.forEach(p => {
+    const remoto = mappa.get(p.id);
+    if (remoto && (remoto.modificatoIl || '') >= p.modificatoIl) {
+      superati.push(p);
+      return;
+    }
+    mappa.set(p.id, p);
+    daInviare.push(p);
+  });
+  return { risultato: Array.from(mappa.values()), daInviare, superati };
 }
 
 // Prodotti presenti in locale ma NON nella casa condivisa (confronto per id).
@@ -461,10 +485,8 @@ const Storage = {
 
     if (this._modalita === 'casa') {
       this._scriviCasaProdotti(this._cache);
-      if (typeof firebase !== 'undefined' && this._casaId) {
-        this._collezioneCasaProdotti().doc(prodotto.id).set(prodotto)
-          .catch(e => console.error('Errore salvataggio casa', e));
-      }
+      this._annotaInAttesa(prodotto);
+      this._inviaACasa(prodotto);
       return;
     }
 
@@ -474,6 +496,49 @@ const Storage = {
       this._collezioneCloud().doc(prodotto.id).set(prodotto)
         .catch(e => console.error('Errore salvataggio cloud', e));
     }
+  },
+
+  // La promessa di set() si risolve solo quando il server conferma.
+  _inviaACasa(prodotto) {
+    if (typeof firebase === 'undefined' || !this._casaId) return;
+    const casaId = this._casaId;
+    this._collezioneCasaProdotti().doc(prodotto.id).set(prodotto)
+      .then(() => this._togliDaInAttesa(casaId, prodotto))
+      .catch(e => console.error('Errore salvataggio casa', e));
+  },
+
+  _leggiInAttesa(casaId) {
+    try {
+      const dati = JSON.parse(localStorage.getItem(CASA_IN_ATTESA_KEY) || 'null');
+      return dati && dati.casaId === casaId ? dati.prodotti : {};
+    } catch (e) {
+      console.error('Errore lettura modifiche in attesa', e);
+      return {};
+    }
+  },
+
+  _scriviInAttesa(casaId, prodotti) {
+    try {
+      if (Object.keys(prodotti).length === 0) localStorage.removeItem(CASA_IN_ATTESA_KEY);
+      else localStorage.setItem(CASA_IN_ATTESA_KEY, JSON.stringify({ casaId, prodotti }));
+    } catch (e) {
+      console.error('Errore scrittura modifiche in attesa', e);
+    }
+  },
+
+  _annotaInAttesa(prodotto) {
+    const prodotti = this._leggiInAttesa(this._casaId);
+    prodotti[prodotto.id] = prodotto;
+    this._scriviInAttesa(this._casaId, prodotti);
+  },
+
+  // Solo se nel frattempo lo stesso prodotto non è cambiato di nuovo.
+  _togliDaInAttesa(casaId, prodotto) {
+    const prodotti = this._leggiInAttesa(casaId);
+    const annotato = prodotti[prodotto.id];
+    if (!annotato || annotato.modificatoIl !== prodotto.modificatoIl) return;
+    delete prodotti[prodotto.id];
+    this._scriviInAttesa(casaId, prodotti);
   },
 
   _scriviProdottoLocale(prodotto) {
@@ -848,13 +913,25 @@ const Storage = {
       .onSnapshot({ includeMetadataChanges: true }, (snapshot) => {
         this._statoDaSnapshot(snapshot.metadata);
         if (snapshot.metadata.fromCache) return;   // senza rete: vedi _passaACloud
-        const daCasa = snapshot.docs.map(d => d.data());
+        let daCasa = snapshot.docs.map(d => d.data());
+        let daInviare = [];
+        if (primoSnapshot) {
+          const ripresa = riprendiInAttesa(Object.values(this._leggiInAttesa(casaId)), daCasa);
+          daCasa = ripresa.risultato;
+          daInviare = ripresa.daInviare;
+          // Con scritture ancora in corso l'elenco contiene anche le nostre non
+          // confermate: in quel caso le toglie la conferma di _inviaACasa.
+          if (!snapshot.metadata.hasPendingWrites) {
+            ripresa.superati.forEach(p => this._togliDaInAttesa(casaId, p));
+          }
+        }
         this._cache = daCasa;
         this._ordinaCache();
         this._scriviCasaProdotti(daCasa);
         this._notifica();
         if (primoSnapshot) {
           primoSnapshot = false;
+          daInviare.forEach(p => this._inviaACasa(p));
           this._verificaSoloLocaliCasa(daCasa);
         }
       }, (e) => {
@@ -884,6 +961,7 @@ const Storage = {
     try {
       localStorage.removeItem(CASA_ATTIVA_KEY);
       localStorage.removeItem(CASA_PRODOTTI_KEY);
+      localStorage.removeItem(CASA_IN_ATTESA_KEY);
     } catch (e) { /* ignora */ }
 
     this._staccaListenerCasa();

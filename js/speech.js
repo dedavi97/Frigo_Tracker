@@ -90,15 +90,24 @@ function estraiQuantita(nomeGrezzo) {
   return { quantita: q, nome: resto };
 }
 
+// Virgole, punti e virgola e a capo scritti diventano SEGNO, che occupa lo
+// stesso posto di uno spazio: così il testo con i segni e quello senza hanno
+// le stesse posizioni. Le virgole dentro un numero ("1,5 litri") non contano.
+const SEGNO = '¦';
+
 function pulisciTesto(t) {
   return t
-    .replace(/[.,;:!?]/g, ' ')
+    .replace(/¦/g, ' ')
+    .replace(/(\d),(?=\d)/g, '$1 ')
+    .replace(/[,;\n]/g, SEGNO)
+    .replace(/[.:!?]/g, ' ')
+    .replace(/\s*¦[\s¦]*/g, SEGNO)
     .replace(/\s+/g, ' ')
-    .trim();
+    .replace(/^[\s¦]+|[\s¦]+$/g, '');
 }
 
 function rimuoviParoleIniziali(t) {
-  return t.replace(/^\s*(allora|dunque|ok|okay|ecco)\s+/i, '').trim();
+  return t.replace(/^(allora|dunque|ok|okay|ecco)[\s¦]+/i, '');
 }
 
 // Toglie un articolo residuo attaccato alla fine del nome prodotto, che resta
@@ -140,10 +149,12 @@ function dataDaOggiPiuGiorni(giorni) {
  * Formato atteso per elemento: "<prodotto> <giorno> <mese> [per <motivo>]"
  * (o, per prodotti senza data stampata, "<prodotto> tra <numero> giorni/
  * settimane [per <motivo>]"). Più elementi si separano dicendo "poi" (o
- * "quindi"/"virgola") tra un prodotto e l'altro.
+ * "quindi"/"virgola") tra un prodotto e l'altro, oppure scrivendo una
+ * virgola o andando a capo.
  */
 function parseTranscript(testoGrezzo) {
-  const testo = rimuoviParoleIniziali(pulisciTesto(testoGrezzo));
+  const testoConSegni = rimuoviParoleIniziali(pulisciTesto(testoGrezzo));
+  const testo = testoConSegni.replace(/¦/g, ' ');
   if (!testo) return [];
 
   // Due tipi di "ancora" possibili per ogni prodotto (data esatta o durata
@@ -196,7 +207,13 @@ function parseTranscript(testoGrezzo) {
         motivo = resto.slice(0, idx).trim();
         nomeInAttesa = resto.slice(idx).replace(SEPARATORI, '').trim();
       } else {
-        motivo = resto.trim();
+        // Nessuna parola separatrice: vale l'ultima virgola scritta, ma solo
+        // se dopo c'è un altro prodotto. In fondo al testo fa parte del motivo.
+        const restoConSegni = testoConSegni.slice(fineAncora, prossimoInizio)
+          .replace(/^[\s¦]+|[\s¦]+$/g, '').slice(-resto.length);
+        const idx = (i + 1 < match.length) ? restoConSegni.lastIndexOf(SEGNO) : -1;
+        motivo = (idx > 0 ? resto.slice(0, idx) : resto).trim();
+        if (idx > 0) nomeInAttesa = resto.slice(idx).trim();
       }
     } else if (spanIntermedio) {
       // Nessun "per": tutto ciò che c'è va considerato inizio del prossimo prodotto,
