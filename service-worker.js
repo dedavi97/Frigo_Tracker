@@ -14,6 +14,7 @@ const FILE_DA_CACHARE = [
   './js/auth.js',
   './js/app.js',
   './js/speech.js',
+  './js/suggerimenti.js',
   './js/storage.js',
   './manifest.json',
   './icons/icon-192.png',

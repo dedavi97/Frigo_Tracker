@@ -17,7 +17,7 @@
       <img class="brand-mark" src="icons/icon-192.png" alt="Frigo Tracker">
       <div class="brand-text">
         <h1>Frigo Tracker</h1>
-        <p class="brand-sub">Tieni traccia, riduci gli sprechi</p>
+        <p class="brand-sub" id="stato-sync">Tieni traccia, riduci gli sprechi</p>
       </div>
     </div>
     <div class="header-actions">
@@ -183,7 +183,7 @@
       </div>
       <div id="account-logged-in" class="account-state hidden">
         <p class="account-email" id="account-email"></p>
-        <p>I tuoi dati sono sincronizzati su tutti i dispositivi.</p>
+        <p>I tuoi prodotti sono gli stessi su tutti i dispositivi collegati a questo account. Stato: <strong id="stato-account"></strong></p>
         <button id="btn-logout" class="btn-secondary">Esci</button>
 
         <div class="casa-section">
@@ -255,6 +255,8 @@
           <p>Puoi dettare più prodotti uguali in una volta sola con un numero all'inizio, es. <em>"tre yogurt diciotto marzo"</em>: compaiono subito come righe distinte nella lista di revisione, così puoi correggerne una senza toccare le altre (es. se uno dei tre scade in realtà un giorno dopo).</p>
           <p>Per prodotti senza una data stampata (es. verdura fresca), invece della data di' una durata approssimativa: <em>"verdura tra una settimana"</em>, oppure con giorni/settimane/mesi ed espressioni come "un paio di giorni" (2) o "qualche giorno" (3). Per valori come "una settimana e mezza" l'app arrotonda sempre per eccesso, mai per difetto. Compare comunque con l'anello colorato come gli altri, con un'etichetta "Stima" a ricordarti che è una data approssimativa.</p>
           <p>Prima di salvare, controlla sempre la lista riconosciuta: puoi correggere nome, data e motivo di ogni prodotto, oppure toccare di nuovo il microfono (o scrivere ancora) per aggiungerne altri senza perdere quelli già riconosciuti.</p>
+          <p>Sotto ogni riga trovi i <strong>nomi già usati</strong> simili a quello riconosciuto (es. "Mele" se hai detto "mela"): toccane uno per usarlo. Toccando il campo del motivo compaiono i motivi più usati. Usare sempre lo stesso nome fa raggruppare i prodotti in home.</p>
+          <p>Se esci senza salvare, la lista resta lì finché non chiudi l'app. Vale anche per le modifiche nel dettaglio di un prodotto.</p>
         </div>
       </section>
       <section class="help-accordion">
@@ -290,7 +292,7 @@
           <span class="help-accordion-icon">›</span>
         </button>
         <div class="help-accordion-content">
-          <p>Eliminare o segnare come consumato un prodotto non lo cancella per sempre: resta visibile nel filtro <strong>"Storico"</strong> per 24 ore, con un'etichetta che ne indica lo stato al posto dell'anello. Apri il suo dettaglio e tocca <strong>"Ripristina prodotto"</strong> per farlo tornare attivo, in caso di errore.</p>
+          <p>Eliminare o segnare come consumato un prodotto non lo cancella per sempre: resta nel filtro <strong>"Storico"</strong> per 30 giorni, dal più recente. Tocca <strong>"Ripristina"</strong> per farlo tornare attivo. Per questo l'eliminazione non chiede conferma.</p>
           <p>Nel dettaglio di qualsiasi prodotto (anche nello storico) trovi anche <strong>"Duplica"</strong>: crea una copia indipendente con stesso nome, scadenza, data di acquisto, motivo e note, e ti porta subito al dettaglio della copia. Il duplicato nasce sempre attivo e mai "aperto", anche se l'originale lo era.</p>
         </div>
       </section>
@@ -309,7 +311,7 @@
           <span class="help-accordion-icon">›</span>
         </button>
         <div class="help-accordion-content">
-          <p>Tocca l'icona account in alto a destra per accedere con Google — è sempre facoltativo, l'app funziona bene anche senza. Da loggato, l'icona mostra la tua foto profilo (o l'iniziale del nome se non disponibile), e i prodotti si sincronizzano automaticamente su tutti i dispositivi collegati allo stesso account.</p>
+          <p>Tocca l'icona account in alto a destra per accedere con Google — è sempre facoltativo, l'app funziona bene anche senza. Da loggato, l'icona mostra la tua foto profilo (o l'iniziale del nome se non disponibile), e i prodotti si sincronizzano automaticamente su tutti i dispositivi collegati allo stesso account. Sotto il nome dell'app leggi se è tutto a posto.</p>
           <p>Se hai già prodotti salvati solo su questo dispositivo, al primo accesso ti viene chiesto cosa farne: caricarli sull'account, lasciarli solo qui, oppure eliminarli definitivamente. Se scegli di lasciarli solo qui, la domanda si ripresenta alla prossima apertura.</p>
         </div>
       </section>
@@ -334,6 +336,7 @@
         <div class="help-accordion-content">
           <p>Le novità principali che puoi vedere o usare, una voce per versione (per il changelog tecnico completo vedi il README del progetto):</p>
           <ul class="help-legend">
+            <li><strong>v2.4.0</strong> — Nella lista da controllare trovi i nomi e i motivi già usati, da toccare. Il tasto indietro del telefono chiude la schermata aperta invece dell'app. Se esci senza salvare ritrovi quello che stavi scrivendo. Lo storico dura 30 giorni, con "Ripristina" subito a portata di mano, e l'eliminazione non chiede più conferma. Sotto il nome dell'app leggi lo stato della sincronizzazione</li>
             <li><strong>v2.3.1</strong> — Senza rete la lista non può più apparire vuota e non compare più per errore la domanda sui prodotti "solo su questo dispositivo". I prodotti lasciati solo qui restano visibili. La foto del profilo riempie tutto il cerchio</li>
             <li><strong>v2.3.0</strong> — Case condivise: un unico inventario per chi vive con te (fino a 5 persone), con codice invito, aggiornamenti in tempo reale tra i membri e linea di consumo condivisa. Al primo accesso, se hai prodotti solo su questo dispositivo, ora puoi anche eliminarli definitivamente (non solo caricarli o ignorarli)</li>
             <li><strong>v2.2.0</strong> — Nuovo pulsante "Duplica" nel dettaglio prodotto, per creare rapidamente una copia dello stesso prodotto</li>
@@ -365,7 +368,7 @@
     </div>
   </section>
 
-  <div id="toast" class="toast hidden"></div>
+  <div id="toast" class="toast hidden" role="status"><span id="toast-testo"></span><button type="button" id="toast-azione" class="hidden"></button></div>
 
   <script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-auth-compat.js"></script>
@@ -375,6 +378,7 @@
   <script src="js/version.js"></script>
   <script src="js/storage.js"></script>
   <script src="js/speech.js"></script>
+  <script src="js/suggerimenti.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

@@ -109,6 +109,8 @@ h1, h2, h3 {
 .brand-text h1 { font-size: 20px; letter-spacing: -0.01em; }
 .brand-sub { margin: 2px 0 0; font-size: 12.5px; color: var(--text-dim); }
 
+.brand-sub.is-errore { color: var(--urgent); }
+
 .header-actions { display: flex; align-items: center; gap: 8px; }
 
 .btn-icon {
@@ -290,6 +292,18 @@ h1, h2, h3 {
 .status-urgent .ring-progress { stroke: var(--urgent); }
 .status-urgent .ring-days { color: var(--urgent); }
 
+.btn-ripristina-card {
+  flex-shrink: 0;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  color: var(--text);
+  font: 700 14px 'Nunito', sans-serif;
+  cursor: pointer;
+}
+
 /* ---------- Footer versione ---------- */
 .app-footer {
   text-align: center;
@@ -450,6 +464,20 @@ h1, h2, h3 {
 }
 .review-item .row { display: flex; gap: 8px; }
 .review-item .row input { flex: 1; min-width: 0; }
+.suggerimenti { display: flex; flex-wrap: wrap; gap: 8px; }
+.suggerimenti:empty { display: none; }
+.suggerimento {
+  min-height: 44px;
+  max-width: 100%;
+  padding: 6px 14px;
+  border: 1px dashed var(--fresh-dark);
+  border-radius: 22px;
+  background: none;
+  color: var(--fresh);
+  font: 600 14.5px 'Nunito', sans-serif;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
 .review-item .remove-btn {
   align-self: flex-end;
   background: none;
@@ -772,6 +800,21 @@ h1, h2, h3 {
   font-size: 13.5px;
   box-shadow: var(--shadow);
   z-index: 100;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: max-content;
+  max-width: calc(100vw - 32px);
+}
+.toast button {
+  min-height: 44px;
+  margin: -12px -10px -12px 0;
+  padding: 0 10px;
+  border: 0;
+  background: none;
+  color: var(--fresh);
+  font: 700 14.5px 'Nunito', sans-serif;
+  cursor: pointer;
 }
 
 /* ---------- Responsive: desktop ---------- */

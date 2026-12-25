@@ -14,6 +14,7 @@ App web (PWA) per tenere traccia delle scadenze di frigo e dispensa tramite coma
 
 4. L'app riconosce i prodotti (dalla voce o dal testo) e li mostra in una lista da controllare
 5. Correggi eventuali errori direttamente nei campi, o tocca di nuovo il microfono/scrivi ancora per aggiungerne altri
+   Sotto ogni riga compaiono i nomi già usati simili a quello riconosciuto, da toccare
 6. Tocca "Salva tutto"
 
 Puoi dettare più prodotti uguali in una volta sola con un numero all'inizio (es. "tre yogurt diciotto marzo"): compaiono subito come righe distinte nella lista da controllare, modificabili una per una.
@@ -22,7 +23,7 @@ I prodotti compaiono in home ordinati per scadenza, con un anello colorato che i
 
 Per prodotti senza una data stampata (es. verdura fresca), invece della data di' una durata approssimativa: "verdura tra una settimana", oppure giorni/settimane/mesi ed espressioni come "un paio di giorni" o "qualche giorno". Compare comunque con l'anello colorato come gli altri, con un'etichetta "Stima" a ricordarti che la data è approssimativa.
 
-Eliminare o consumare un prodotto non lo cancella per sempre: resta nel filtro "Storico" per 24 ore, con un tasto per ripristinarlo in caso di errore.
+Eliminare o consumare un prodotto non lo cancella per sempre: resta nel filtro "Storico" per 30 giorni, con un tasto per ripristinarlo in caso di errore (per questo l'eliminazione non chiede conferma).
 
 Nel dettaglio di un prodotto "aperto" o a scadenza stimata trovi un tasto "+7 giorni" per allungare la scadenza senza dover rifare i calcoli a mano. Per i prodotti "aperto" vedi anche da quanti giorni sono aperti (informazione discreta, solo nel dettaglio). Dalla schermata di aggiunta prodotto (pulsante "+" in basso) puoi impostare una "linea di consumo": una data oltre la quale, in home, compare una riga che separa cosa consumare con priorità (es. prima di partire per un viaggio) da tutto il resto — solo un promemoria visivo, non cambia colori o urgenza.
 
@@ -74,6 +75,7 @@ Frigo_Tracker/
   css/style.css              stile (tema scuro)
   js/storage.js               salvataggio dati (localStorage o Firestore)
   js/speech.js                 riconoscimento vocale + parsing italiano
+  js/suggerimenti.js            nomi e motivi già usati, proposti in revisione
   js/auth.js                    login Google (Firebase Authentication)
   js/firebase-config.js          configurazione progetto Firebase
   js/version.js                   numero di versione app
@@ -87,6 +89,7 @@ Frigo_Tracker/
 
 ## Changelog
 
+- **v2.4.0** — Suggerimenti di nomi e motivi già usati nella lista di revisione (`js/suggerimenti.js`, solo regole). Tasto indietro di Android: ogni schermata è un livello della cronologia (`apriSchermata`/`chiudiSchermata`). Bozze in memoria per la lista da confermare e per le modifiche nel dettaglio. Storico da 24 ore a 30 giorni, dal più recente, con "Ripristina" sulla card; tolta la conferma prima di eliminare. Stato della sincronizzazione sotto il nome dell'app e in Account.
 - **v2.3.1** — Gli snapshot Firestore `fromCache` vengono ignorati (senza rete arrivavano vuoti: lista casa svuotata insieme alla copia locale, prompt "solo locali" errato). I prodotti lasciati "solo qui" restano visibili dopo gli aggiornamenti successivi. Il service worker elimina solo le proprie cache (prima cancellava anche quelle delle altre app sullo stesso dominio), non salva più le chiamate a Firestore e tiene offline anche icone e SDK Firebase. Foto profilo a tutto cerchio, con iniziale di riserva se non si carica.
 - **v2.3.0** — Case condivise: inventario di gruppo fino a 5 membri, adesione tramite codice invito di 6 caratteri (mapping `codiciInvito/{codice}` → `case/{casaId}`), permessi paritari, lista membri visibile a tutti, nessuna attribuzione per-prodotto. Nuova modalità `'casa'` in `js/storage.js` con due listener realtime (documento casa + collezione prodotti); la casa è autoritativa (nessun merge, i prodotti personali in più si segnalano con `calcolaSoloLocali`). Linea di consumo condivisa a livello di casa (`case/{casaId}.lineaConsumo`) quando si è in una casa, solo `localStorage` altrimenti. Uscita: fotografia locale dei prodotti fusa nello storage personale, membership rimossa via `FieldValue.delete()`. Il creatore può rigenerare il codice (batch: elimina vecchio mapping, crea nuovo, aggiorna `case.codice`). Prompt "solo locali" esteso a 3 opzioni (aggiungi / lascia solo qui / elimina definitivamente), sia per la sync personale sia per l'adesione a una casa. Regole di sicurezza in `firestore.rules` (nuovo file). La sync personale resta invariata.
 - **v2.2.0** — Nuovo pulsante "Duplica" nel dettaglio prodotto: crea una copia indipendente (nuovo id) con stessi nome/scadenza/acquisto/motivo/note, sempre attiva e mai "aperta" anche se l'originale lo era, con navigazione automatica al dettaglio del duplicato appena creato.

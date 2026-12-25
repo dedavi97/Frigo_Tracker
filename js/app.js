@@ -95,7 +95,12 @@ const els = {
   btnMigraNo: document.getElementById('btn-migra-no'),
   btnMigraElimina: document.getElementById('btn-migra-elimina'),
 
-  toast: document.getElementById('toast')
+  statoSync: document.getElementById('stato-sync'),
+  statoAccount: document.getElementById('stato-account'),
+
+  toast: document.getElementById('toast'),
+  toastTesto: document.getElementById('toast-testo'),
+  toastAzione: document.getElementById('toast-azione')
 };
 
 let filtroAttivo = 'tutti';
@@ -106,6 +111,61 @@ let bozzaRiconosciuti = [];
 // prodotto resta un record indipendente in Storage). Chiavi dei gruppi
 // espansi dall'utente: transiente, non persistito, azzerato a ogni ricarica.
 let gruppiEspansi = new Set();
+
+/* ---------------- Schermate sovrapposte e tasto indietro ----------------
+   Ogni schermata aperta è un livello della cronologia del browser, così il
+   tasto "indietro" di Android chiude quella in cima invece di uscire dall'app.
+   Si passa SEMPRE da apriSchermata/chiudiSchermata, mai da classList diretto.
+   ========================================================= */
+
+const schermateAperte = [];          // [{ el, allaChiusura }], l'ultima è in cima
+let cronologiaInMovimento = false;   // history.go() è asincrono: si aspetta popstate
+
+const livelloCronologia = () => (history.state && history.state.livello) || 0;
+
+function allineaCronologia() {
+  if (cronologiaInMovimento) return;
+  const differenza = schermateAperte.length - livelloCronologia();
+  if (differenza < 0) {
+    cronologiaInMovimento = true;
+    history.go(differenza);
+    return;
+  }
+  for (let i = 0; i < differenza; i++) history.pushState({ livello: livelloCronologia() + 1 }, '');
+}
+
+function apriSchermata(el, allaChiusura) {
+  if (schermateAperte.some(s => s.el === el)) return;
+  schermateAperte.push({ el, allaChiusura });
+  el.classList.remove('hidden');
+  allineaCronologia();
+}
+
+function chiudiSchermata(el) {
+  const i = schermateAperte.findIndex(s => s.el === el);
+  if (i === -1) return;
+  const [schermata] = schermateAperte.splice(i, 1);
+  el.classList.add('hidden');
+  if (schermata.allaChiusura) schermata.allaChiusura();
+  allineaCronologia();
+}
+
+window.addEventListener('popstate', () => {
+  if (cronologiaInMovimento) {
+    cronologiaInMovimento = false;
+  } else {
+    while (schermateAperte.length > livelloCronologia()) {
+      chiudiSchermataInCima();
+    }
+  }
+  allineaCronologia();
+});
+
+function chiudiSchermataInCima() {
+  const { el, allaChiusura } = schermateAperte.pop();
+  el.classList.add('hidden');
+  if (allaChiusura) allaChiusura();
+}
 
 /* ---------------- Utility date/stato ---------------- */
 
@@ -339,23 +399,29 @@ function renderStorico() {
 
   els.emptyState.classList.toggle('hidden', storico.length > 0);
   els.emptyState.querySelector('h2').textContent = 'Storico vuoto';
-  els.emptyState.querySelector('p').textContent = 'I prodotti consumati o eliminati restano qui per 24 ore, con la possibilità di ripristinarli.';
+  els.emptyState.querySelector('p').textContent = 'I prodotti consumati o eliminati restano qui per 30 giorni, con la possibilità di ripristinarli.';
   els.list.innerHTML = '';
 
   storico.forEach(p => {
     const etichetta = p.stato === 'consumato' ? 'Consumato' : 'Eliminato';
+    const giorni = Storage.giorniRimastiStorico(p);
     const li = document.createElement('li');
     li.className = 'product-card';
     li.dataset.id = p.id;
     li.innerHTML = `
-      <div class="storico-badge ${p.stato}">${etichetta}</div>
       <div class="product-info">
         <p class="product-name">${escapeHtml(p.nome)}</p>
         <p class="product-meta">
-          <span>Scadenza ${formattaData(p.scadenza)}</span>
-          ${p.motivo ? `<span class="tag-motivo">${escapeHtml(p.motivo)}</span>` : ''}
+          <span class="storico-badge ${p.stato}">${etichetta}</span>
+          <span>ancora ${giorni === 1 ? '1 giorno' : giorni + ' giorni'}</span>
         </p>
-      </div>`;
+      </div>
+      <button type="button" class="btn-ripristina-card">Ripristina</button>`;
+    li.querySelector('.btn-ripristina-card').addEventListener('click', (e) => {
+      e.stopPropagation();
+      Storage.ripristina(p.id);
+      mostraToast('Prodotto ripristinato');
+    });
     li.addEventListener('click', () => apriDettaglio(p.id));
     els.list.appendChild(li);
   });
@@ -372,7 +438,7 @@ function escapeHtml(s) {
 els.filterRow.addEventListener('click', (e) => {
   const chip = e.target.closest('.chip');
   if (!chip) return;
-  document.querySelectorAll('.chip').forEach(c => c.classList.remove('is-active'));
+  els.filterRow.querySelectorAll('.chip').forEach(c => c.classList.remove('is-active'));
   chip.classList.add('is-active');
   filtroAttivo = chip.dataset.filter;
   renderLista();
@@ -404,17 +470,17 @@ els.addModeRow.addEventListener('click', (e) => {
   selezionaModoAggiunta(chip.dataset.modo);
 });
 
+// Quello che era rimasto da confermare (chiusura per sbaglio, tasto indietro)
+// si ritrova alla riapertura: si svuota solo salvando o con "Cancella tutto".
 function apriVoce() {
-  bozzaRiconosciuti = [];
-  els.voiceReview.classList.add('hidden');
-  els.reviewList.innerHTML = '';
+  renderReview();
   els.liveTranscript.textContent = '';
-  els.textInput.value = '';
   els.micStatus.textContent = 'Tocca per iniziare a parlare';
   els.btnMic.classList.remove('is-listening');
   selezionaModoAggiunta('vocale');
   aggiornaUILineaConsumo();
-  els.viewVoice.classList.remove('hidden');
+  apriSchermata(els.viewVoice, () => SpeechEngine.stop());
+  if (bozzaRiconosciuti.length > 0) mostraToast('Ho ripreso la lista non ancora salvata');
 
   if (!SpeechEngine.isSupported()) {
     els.micStatus.textContent = 'Riconoscimento vocale non supportato su questo browser. Usa Chrome su Android o desktop.';
@@ -432,8 +498,7 @@ els.btnAnalizzaTesto.addEventListener('click', () => {
 });
 
 function chiudiVoce() {
-  SpeechEngine.stop();
-  els.viewVoice.classList.add('hidden');
+  chiudiSchermata(els.viewVoice);
 }
 
 let ascoltoAttivo = false;
@@ -483,10 +548,11 @@ function elaboraTrascrizione(testo) {
   // già raccolto.
   bozzaRiconosciuti = bozzaRiconosciuti.concat(riconosciuti);
   renderReview();
-  els.voiceReview.classList.remove('hidden');
 }
 
 function renderReview() {
+  els.voiceReview.classList.toggle('hidden', bozzaRiconosciuti.length === 0);
+  els.viewVoice.classList.toggle('con-revisione', bozzaRiconosciuti.length > 0);
   els.reviewList.innerHTML = '';
   bozzaRiconosciuti.forEach((p, idx) => {
     const li = document.createElement('li');
@@ -499,13 +565,19 @@ function renderReview() {
         <input type="date" data-field="scadenza" value="${p.scadenza}">
         <input type="text" data-field="motivo" value="${escapeHtml(p.motivo || '')}" placeholder="Motivo (opzionale)">
       </div>
+      <div class="suggerimenti" role="group" aria-label="Già usati"></div>
       <button type="button" class="remove-btn" data-idx="${idx}">Rimuovi</button>
     `;
     li.querySelectorAll('input').forEach(inp => {
+      const { field } = inp.dataset;
       inp.addEventListener('input', () => {
-        bozzaRiconosciuti[idx][inp.dataset.field] = inp.value;
+        p[field] = inp.value;
+        if (field !== 'scadenza') mostraSuggerimenti(li, inp);
       });
+      if (field !== 'scadenza') inp.addEventListener('focus', () => mostraSuggerimenti(li, inp));
     });
+    // Subito, senza toccare nulla: nomi già usati simili a quello riconosciuto.
+    mostraSuggerimenti(li, li.querySelector('[data-field="nome"]'));
     li.querySelector('.remove-btn').addEventListener('click', () => {
       bozzaRiconosciuti.splice(idx, 1);
       renderReview();
@@ -514,10 +586,29 @@ function renderReview() {
   });
 }
 
+// Pulsanti con nomi o motivi già usati, sotto la riga che si sta controllando.
+// Usare sempre lo stesso nome fa anche raggruppare i prodotti in home.
+function mostraSuggerimenti(li, input) {
+  const campo = input.dataset.field;
+  const nomi = Suggerimenti.trova(Storage.getUsati(campo), input.value);
+  li.querySelector('.suggerimenti').replaceChildren(...nomi.map(nome => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'suggerimento';
+    b.textContent = nome;
+    b.setAttribute('aria-label', `Usa ${nome}`);
+    b.addEventListener('pointerdown', (e) => e.preventDefault());   // la tastiera resta com'è
+    b.addEventListener('click', () => {
+      input.value = nome;
+      input.dispatchEvent(new Event('input'));
+    });
+    return b;
+  }));
+}
+
 els.btnClearReview.addEventListener('click', () => {
   bozzaRiconosciuti = [];
   renderReview();
-  els.voiceReview.classList.add('hidden');
 });
 
 els.btnSaveAll.addEventListener('click', () => {
@@ -527,7 +618,8 @@ els.btnSaveAll.addEventListener('click', () => {
     return;
   }
   Storage.aggiungiMassivo(validi);
-  mostraToast(`Salvati ${validi.length} prodotti`);
+  bozzaRiconosciuti = [];
+  mostraToast(validi.length === 1 ? 'Salvato 1 prodotto' : `Salvati ${validi.length} prodotti`);
   chiudiVoce();
 });
 
@@ -535,15 +627,41 @@ els.btnSaveAll.addEventListener('click', () => {
 
 els.btnCloseDetail.addEventListener('click', chiudiDettaglio);
 
+// Modifiche scritte ma non salvate, per prodotto: si ritrovano alla riapertura.
+// Solo i campi davvero cambiati, così il resto resta quello più aggiornato
+// (es. dopo "+7 giorni" o la modifica di un altro membro della casa).
+const bozzeDettaglio = new Map();
+let valoriIniziali = {};
+const CAMPI_DETTAGLIO = { nome: els.fNome, scadenza: els.fScadenza, acquisto: els.fAcquisto, motivo: els.fMotivo, note: els.fNote };
+
+function ricordaBozzaDettaglio() {
+  if (!idProdottoInModifica) return;
+  const cambiati = Object.entries(CAMPI_DETTAGLIO).filter(([campo, el]) => el.value !== valoriIniziali[campo]);
+  if (cambiati.length === 0) bozzeDettaglio.delete(idProdottoInModifica);
+  else bozzeDettaglio.set(idProdottoInModifica, Object.fromEntries(cambiati.map(([campo, el]) => [campo, el.value])));
+}
+
 function apriDettaglio(id) {
   const p = Storage.getById(id);
   if (!p) return;
+  ricordaBozzaDettaglio();   // solo se si arriva da un altro dettaglio (Duplica)
   idProdottoInModifica = id;
-  els.fNome.value = p.nome;
-  els.fScadenza.value = p.scadenza;
-  els.fAcquisto.value = p.acquisto || '';
-  els.fMotivo.value = p.motivo || '';
-  els.fNote.value = p.note || '';
+  Object.entries(CAMPI_DETTAGLIO).forEach(([campo, el]) => {
+    el.value = p[campo] || '';
+    valoriIniziali[campo] = el.value;
+  });
+  const bozza = bozzeDettaglio.get(id);
+  if (bozza) {
+    Object.entries(bozza).forEach(([campo, valore]) => { CAMPI_DETTAGLIO[campo].value = valore; });
+    mostraToast('Ho ripreso le modifiche non salvate', {
+      nome: 'Scarta',
+      fai: () => {
+        bozzeDettaglio.delete(id);
+        if (idProdottoInModifica !== id) return;
+        Object.entries(CAMPI_DETTAGLIO).forEach(([campo, el]) => { el.value = valoriIniziali[campo]; });
+      }
+    });
+  }
 
   const attivo = p.stato === 'attivo';
   els.btnConsumato.classList.toggle('hidden', !attivo);
@@ -552,7 +670,16 @@ function apriDettaglio(id) {
 
   aggiornaAperturaUI(p);
 
-  els.viewDetail.classList.remove('hidden');
+  apriSchermata(els.viewDetail, () => {
+    ricordaBozzaDettaglio();
+    idProdottoInModifica = null;
+  });
+}
+
+// Dopo salvataggio, consumo o eliminazione non resta nulla in sospeso.
+function chiudiDettaglioSenzaBozza() {
+  Object.entries(CAMPI_DETTAGLIO).forEach(([campo, el]) => { valoriIniziali[campo] = el.value; });
+  chiudiDettaglio();
 }
 
 // La sezione "apertura" ha tre stati possibili, mutuamente esclusivi:
@@ -585,8 +712,7 @@ function aggiornaAperturaUI(p) {
 }
 
 function chiudiDettaglio() {
-  els.viewDetail.classList.add('hidden');
-  idProdottoInModifica = null;
+  chiudiSchermata(els.viewDetail);
 }
 
 els.detailForm.addEventListener('submit', (e) => {
@@ -600,22 +726,22 @@ els.detailForm.addEventListener('submit', (e) => {
     note: els.fNote.value.trim()
   });
   mostraToast('Modifiche salvate');
-  chiudiDettaglio();
+  chiudiDettaglioSenzaBozza();
 });
 
 els.btnConsumato.addEventListener('click', () => {
   if (!idProdottoInModifica) return;
   Storage.segnaStato(idProdottoInModifica, 'consumato');
   mostraToast('Segnato come consumato');
-  chiudiDettaglio();
+  chiudiDettaglioSenzaBozza();
 });
 
+// Nessuna conferma: per 30 giorni si ripristina dal filtro Storico.
 els.btnElimina.addEventListener('click', () => {
   if (!idProdottoInModifica) return;
-  if (!confirm('Eliminare questo prodotto? Potrai ripristinarlo dallo storico per le prossime 24 ore.')) return;
   Storage.elimina(idProdottoInModifica);
   mostraToast('Prodotto eliminato');
-  chiudiDettaglio();
+  chiudiDettaglioSenzaBozza();
 });
 
 els.btnRipristina.addEventListener('click', () => {
@@ -720,9 +846,9 @@ els.btnPiu7Stima.addEventListener('click', () => {
 
 els.btnHelp.addEventListener('click', () => {
   els.helpVersion.textContent = APP_VERSION;
-  els.viewHelp.classList.remove('hidden');
+  apriSchermata(els.viewHelp);
 });
-els.btnCloseHelp.addEventListener('click', () => els.viewHelp.classList.add('hidden'));
+els.btnCloseHelp.addEventListener('click', () => chiudiSchermata(els.viewHelp));
 
 // Pagina aiuto a sezioni comprimibili: un solo listener delegato invece di
 // uno per sezione, dato che il numero di sezioni cresce nel tempo.
@@ -799,11 +925,11 @@ els.btnRimuoviLinea.addEventListener('click', () => {
 /* ---------------- Account ---------------- */
 
 els.btnAccount.addEventListener('click', apriAccount);
-els.btnCloseAccount.addEventListener('click', () => els.viewAccount.classList.add('hidden'));
+els.btnCloseAccount.addEventListener('click', () => chiudiSchermata(els.viewAccount));
 
 function apriAccount() {
   aggiornaViewAccount();
-  els.viewAccount.classList.remove('hidden');
+  apriSchermata(els.viewAccount);
 }
 
 function aggiornaViewAccount() {
@@ -958,7 +1084,7 @@ els.btnGoogleLogin.addEventListener('click', () => {
     .then((risultato) => {
       const nome = (risultato.user.displayName || '').split(' ')[0];
       mostraToast(nome ? `Bentornato, ${nome}` : 'Accesso effettuato');
-      els.viewAccount.classList.add('hidden');
+      chiudiSchermata(els.viewAccount);
     })
     .catch((e) => {
       if (e.code === 'auth/popup-closed-by-user') return;
@@ -970,7 +1096,7 @@ els.btnGoogleLogin.addEventListener('click', () => {
 
 els.btnLogout.addEventListener('click', () => {
   Auth.esci();
-  els.viewAccount.classList.add('hidden');
+  chiudiSchermata(els.viewAccount);
   mostraToast('Disconnesso');
 });
 
@@ -1000,45 +1126,73 @@ function mostraPromptSoloLocali(prodotti, contesto) {
     ? 'Hai prodotti salvati solo su questo dispositivo, non nella casa condivisa. Cosa vuoi farne?'
     : 'Hai prodotti salvati solo su questo dispositivo. Vuoi caricarli nel tuo account? Si sincronizzeranno su tutti i dispositivi.';
   els.btnMigraSi.textContent = casa ? 'Aggiungi alla casa' : 'Carica nel mio account';
-  els.viewMigrazione.classList.remove('hidden');
+  // Il tasto indietro vale come "Lascia solo qui"; dopo le altre due scelte
+  // non c'è più nulla in attesa e la chiamata non ha effetto.
+  apriSchermata(els.viewMigrazione, () => Storage.rifiutaCaricamentoSoloLocali());
 }
 
 els.btnMigraSi.addEventListener('click', () => {
   Storage.confermaCaricamentoSoloLocali()
     .then(() => mostraToast('Prodotti aggiunti'))
     .catch(() => mostraToast('Errore durante il caricamento, riprova più tardi'));
-  els.viewMigrazione.classList.add('hidden');
+  chiudiSchermata(els.viewMigrazione);
 });
 
 els.btnMigraNo.addEventListener('click', () => {
-  Storage.rifiutaCaricamentoSoloLocali();
-  els.viewMigrazione.classList.add('hidden');
+  chiudiSchermata(els.viewMigrazione);
 });
 
 els.btnMigraElimina.addEventListener('click', () => {
   if (!confirm('Eliminare definitivamente questi prodotti da questo dispositivo? Non si potranno recuperare.')) return;
   Storage.eliminaSoloLocaliInAttesa();
   mostraToast('Prodotti eliminati');
-  els.viewMigrazione.classList.add('hidden');
+  chiudiSchermata(els.viewMigrazione);
 });
 
 /* ---------------- Toast ---------------- */
 
 let toastTimer = null;
-function mostraToast(msg) {
-  els.toast.textContent = msg;
+// azione facoltativa: { nome, fai }, mostrata come pulsante nell'avviso.
+function mostraToast(msg, azione) {
+  els.toastTesto.textContent = msg;
+  els.toastAzione.classList.toggle('hidden', !azione);
+  els.toastAzione.textContent = azione ? azione.nome : '';
+  els.toastAzione.onclick = azione ? () => { els.toast.classList.add('hidden'); azione.fai(); } : null;
   els.toast.classList.remove('hidden');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => els.toast.classList.add('hidden'), 2600);
+  toastTimer = setTimeout(() => els.toast.classList.add('hidden'), azione ? 6000 : 2600);
 }
 
+/* ---------------- Stato della sincronizzazione ---------------- */
+
+const TESTI_SYNC = {
+  'in-corso': 'Sincronizzazione…',
+  'attesa': 'In attesa di rete',
+  'aggiornato': 'Sincronizzato',
+  'solo-qui': 'Alcuni prodotti solo qui',
+  'errore': 'Sincronizzazione ferma'
+};
+
+// Sotto il nome dell'app e nella pagina Account. Senza login resta il motto.
+function aggiornaStatoSync() {
+  const stato = Storage.getStatoSync();
+  els.statoSync.textContent = stato ? TESTI_SYNC[stato] : 'Tieni traccia, riduci gli sprechi';
+  els.statoSync.classList.toggle('is-errore', stato === 'errore');
+  els.statoAccount.textContent = stato ? TESTI_SYNC[stato] : '';
+}
+Storage.onStatoSync(aggiornaStatoSync);
+window.addEventListener('online', aggiornaStatoSync);
+window.addEventListener('offline', aggiornaStatoSync);
+
 /* ---------------- Avvio ---------------- */
+
+allineaCronologia();   // dopo un ricaricamento con una schermata aperta
 
 document.getElementById('app-version').textContent = APP_VERSION;
 
 Auth.onChange(() => aggiornaViewAccount());
 
-Storage.onChange(renderLista);
+Storage.onChange(() => { renderLista(); aggiornaStatoSync(); });
 Storage.onCasaChange(() => {
   aggiornaViewCasa();
   aggiornaUILineaConsumo();

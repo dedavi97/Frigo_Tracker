@@ -40,6 +40,9 @@ const CASA_ATTIVA_KEY = 'frigo_tracker_casa_attiva';
 // dentro + copia che resta al dispositivo quando abbandona la casa.
 const CASA_PRODOTTI_KEY = 'frigo_tracker_casa_prodotti';
 
+// Per quanti giorni consumati/eliminati restano visibili e ripristinabili.
+const GIORNI_STORICO = 30;
+
 // Codice invito casa: 6 caratteri, alfabeto senza 0/O/1/I per non confondersi
 // leggendolo o dettandolo ad alta voce.
 const ALFABETO_CODICE = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -116,6 +119,7 @@ const Storage = {
   _listeners: [],
   _listenersSoloLocali: [],
   _casaListeners: [],
+  _listenersStato: [],
   _soloLocaliInAttesa: null,
   _idSoloLocali: new Set(),    // tenuti solo qui: non sono nell'account, ma restano visibili
   _contestoSoloLocali: null,   // 'personale' | 'casa' — guida il testo del prompt
@@ -213,7 +217,9 @@ const Storage = {
     // quando la rete torna e i dati sono rimasti identici.
     let primoSnapshot = true;
     this._idSoloLocali = new Set();
+    this._impostaStatoSync('in-corso');
     this._unsubscribeFirestore = this._collezioneCloud().onSnapshot({ includeMetadataChanges: true }, (snapshot) => {
+      this._statoDaSnapshot(snapshot.metadata);
       if (snapshot.metadata.fromCache) return;
       const daCloud = snapshot.docs.map(d => d.data());
       if (primoSnapshot) {
@@ -226,13 +232,17 @@ const Storage = {
         this._ordinaCache();
         this._notifica();
       }
-    }, (e) => console.error('Errore sync Firestore', e));
+    }, (e) => {
+      console.error('Errore sync Firestore', e);
+      this._impostaStatoSync('errore');
+    });
   },
 
   _riconciliaConCloud(daCloud) {
     const locali = this._prodottiLocaliGrezzi();
     const { risultato, daInviareACloud, soloLocali } = calcolaMerge(locali, daCloud);
 
+    this._idSoloLocali = new Set(soloLocali.map(p => p.id));
     this._cache = risultato;
     this._ordinaCache();
     this._scriviLocale(risultato);
@@ -243,7 +253,6 @@ const Storage = {
         .catch(e => console.error('Errore sync verso cloud', e));
     });
 
-    this._idSoloLocali = new Set(soloLocali.map(p => p.id));
     if (soloLocali.length > 0) {
       this._soloLocaliInAttesa = soloLocali;
       this._contestoSoloLocali = 'personale';
@@ -256,6 +265,8 @@ const Storage = {
     this._uid = null;
     this._casaId = null;
     this._casaDoc = null;
+    this._idSoloLocali = new Set();
+    this._impostaStatoSync(null);
     this._staccaListenerCloud();
     this._staccaListenerCasa();
     this._cache = this._leggiLocale();
@@ -374,8 +385,8 @@ const Storage = {
 
   // Eliminazione "morbida": il prodotto non sparisce subito per sempre, resta
   // recuperabile dallo storico (vedi getStorico/ripristina) coerentemente con
-  // il principio "nessuna eliminazione diretta senza conferma/possibilità di
-  // tornare indietro" già seguito altrove nell'app.
+  // il principio "si può sempre tornare indietro". Per questo l'interfaccia
+  // non chiede conferma.
   elimina(id) {
     return this.segnaStato(id, 'eliminato');
   },
@@ -384,14 +395,52 @@ const Storage = {
     return this.segnaStato(id, 'attivo');
   },
 
-  // Prodotti consumati/eliminati nelle ultime 24 ore: oltre sparisce dalla
-  // vista (ma il dato resta comunque salvato, non viene mai cancellato per
-  // davvero da qui).
+  // Prodotti consumati/eliminati negli ultimi GIORNI_STORICO giorni, dal più
+  // recente: oltre spariscono dalla vista (ma il dato resta comunque salvato,
+  // non viene mai cancellato per davvero da qui).
   getStorico() {
-    const soglia = Date.now() - 24 * 60 * 60 * 1000;
-    return this._cache.filter(p =>
-      p.stato !== 'attivo' && p.cambiatoIl && new Date(p.cambiatoIl).getTime() >= soglia
-    );
+    return this._cache
+      .filter(p => p.stato !== 'attivo' && this.giorniRimastiStorico(p) > 0)
+      .sort((a, b) => b.cambiatoIl.localeCompare(a.cambiatoIl));
+  },
+
+  giorniRimastiStorico(p) {
+    if (!p.cambiatoIl) return 0;
+    const passati = (Date.now() - new Date(p.cambiatoIl).getTime()) / (24 * 60 * 60 * 1000);
+    return Math.ceil(GIORNI_STORICO - passati);
+  },
+
+  // Nomi o motivi già usati, per i suggerimenti in revisione. Gli eliminati
+  // restano fuori: spesso sono proprio errori di riconoscimento.
+  getUsati(campo) {
+    return this._cache.filter(p => p.stato !== 'eliminato' && p[campo]).map(p => p[campo]);
+  },
+
+  /* ---------------- Stato della sincronizzazione ----------------
+     null (solo locale) | 'in-corso' | 'attesa' (senza rete) | 'aggiornato'
+     | 'solo-qui' (alcuni prodotti non sono nell'account) | 'errore' */
+
+  _statoSync: null,
+
+  getStatoSync() {
+    if (this._modalita === 'locale') return null;
+    if (this._statoSync === 'errore') return 'errore';
+    if (!navigator.onLine) return 'attesa';
+    if (this._statoSync === 'aggiornato' && this._idSoloLocali.size > 0) return 'solo-qui';
+    return this._statoSync || 'in-corso';
+  },
+
+  onStatoSync(cb) {
+    this._listenersStato.push(cb);
+  },
+
+  _impostaStatoSync(stato) {
+    this._statoSync = stato;
+    this._listenersStato.forEach(cb => cb());
+  },
+
+  _statoDaSnapshot(metadata) {
+    this._impostaStatoSync(metadata.fromCache ? 'attesa' : metadata.hasPendingWrites ? 'in-corso' : 'aggiornato');
   },
 
   // Aggiornamento ottimistico della cache (uguale in tutte le modalità,
@@ -759,6 +808,8 @@ const Storage = {
     this._casaId = casaId;
     const utente = window.Auth ? Auth.utenteCorrente() : null;
     if (utente) this._uid = utente.uid;
+    this._idSoloLocali = new Set();
+    this._impostaStatoSync('in-corso');
     this._staccaListenerCloud();
     this._staccaListenerCasa();
 
@@ -795,6 +846,7 @@ const Storage = {
     let primoSnapshot = true;
     this._unsubscribeCasaProdotti = db.collection('case').doc(casaId).collection('prodotti')
       .onSnapshot({ includeMetadataChanges: true }, (snapshot) => {
+        this._statoDaSnapshot(snapshot.metadata);
         if (snapshot.metadata.fromCache) return;   // senza rete: vedi _passaACloud
         const daCasa = snapshot.docs.map(d => d.data());
         this._cache = daCasa;
@@ -805,7 +857,10 @@ const Storage = {
           primoSnapshot = false;
           this._verificaSoloLocaliCasa(daCasa);
         }
-      }, (e) => console.error('Errore sync prodotti casa', e));
+      }, (e) => {
+        console.error('Errore sync prodotti casa', e);
+        this._impostaStatoSync('errore');
+      });
   },
 
   _verificaSoloLocaliCasa(daCasa) {
